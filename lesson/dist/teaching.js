@@ -52,3 +52,15 @@ function bindModern(){
 const previousInlineMD=inlineMD;
 inlineMD=function(v){return previousInlineMD(v).replace(/!\[([^\]]*)\]\(((?:data:image\/|https?:\/\/)[^)]+)\)/g,'<img class="lesson-image" alt="$1" src="$2">')};
 function renderLessonMath(el){if(window.renderMathInElement&&el)renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}],throwOnError:false,trust:false})}
+
+function renderTeacherText(element, text) {
+  const doc = element.ownerDocument;
+  const parts = text.split(/`([^`\r\n]+)`/g).map((part, index) => {
+    if (index % 2 === 0) return doc.createTextNode(part);
+    const code = doc.createElement('code');
+    code.textContent = part;
+    return code;
+  });
+  element.replaceChildren(...parts);
+  renderLessonMath(element);
+}
