@@ -1,12 +1,50 @@
 """Edit visible Markdown text without rewriting unrelated source or teacher notes."""
 import re
-from classroom import extract
+from classroom import FENCE_LINE, closes_fence, extract, opens_fence
+
+SECTIONS = {'页面', 'SQL', '问题', '教师答案', '逐字稿', '备课提示'}
+TEACHER_SECTIONS = {'教师答案', '逐字稿', '备课提示'}
+PAGE = re.compile(r'## (.+?) \{#([a-z][a-z0-9-]*)\}')
+
+def course_structure(lines):
+    section = None
+    fence = None
+    page_started = False
+    for i, line in enumerate(lines, 1):
+        marker = FENCE_LINE.fullmatch(line)
+        if fence:
+            if closes_fence(marker, fence[0]):
+                fence = None
+                yield ('skip' if section == 'SQL' else 'text', line)
+            else:
+                yield 'text', line
+            continue
+        if opens_fence(marker):
+            if section != 'SQL' and section not in TEACHER_SECTIONS:
+                raise ValueError(f'第 {i} 行：代码围栏只能放在 SQL 或教师小节下。')
+            fence = marker[1], i
+            yield ('skip' if section == 'SQL' else 'text', line)
+        elif match := PAGE.fullmatch(line):
+            section = None
+            page_started = True
+            yield 'page', match
+        elif line.startswith('## ') and (section not in TEACHER_SECTIONS or ' {#' in line):
+            raise ValueError(f'第 {i} 行：页标题格式为 ## 标题 {{#唯一英文编号}}')
+        elif line.startswith('### ') and (name := line[4:].strip()) in SECTIONS and page_started:
+            section = name
+            yield 'section', section
+        elif line.startswith('### ') and section not in TEACHER_SECTIONS:
+            raise ValueError(f'第 {i} 行：无法识别小标题“{line[4:].strip()}”。')
+        else:
+            yield 'text', line
+    if fence:
+        raise ValueError(f'第 {fence[1]} 行：代码围栏缺少匹配的结束标记。')
 
 
 def source_fields(text):
     # extract() preserves line numbers while removing the classroom fence.
     lines = extract(text)[0].splitlines()
-    result, sid, section, start, fence = {}, None, None, 0, False
+    result, sid, section, start = {}, None, None, 0
 
     def finish(end):
         if not sid or section not in ('页面', '问题'):
@@ -39,21 +77,15 @@ def source_fields(text):
                     'prefix': '- ' if bullets else '', 'suffix': '', 'value': value}
                 count += 1
 
-    for i, line in enumerate(lines):
-        if line.startswith('```'):
-            fence = not fence
-            continue
-        if fence:
-            continue
-        match = re.fullmatch(r'## (.+?) \{#([a-z][a-z0-9-]*)\}', line)
-        if match:
+    for i, (kind, value) in enumerate(course_structure(lines)):
+        if kind == 'page':
             finish(i)
-            sid, section = match[2], None
+            sid, section = value[2], None
             result[sid] = {'title': {'start': i, 'end': i+1, 'prefix': '## ',
-                'suffix': ' {#'+sid+'}', 'value': match[1]}}
-        elif line.startswith('### '):
+                'suffix': ' {#'+sid+'}', 'value': value[1]}}
+        elif kind == 'section':
             finish(i)
-            section, start = line[4:].strip(), i+1
+            section, start = value, i+1
     finish(len(lines))
     return result
 

@@ -1,0 +1,66 @@
+.teacher-markdown {
+  overflow-wrap: anywhere;
+}
+
+.teacher-markdown p {
+  white-space: normal;
+}
+
+.teacher-markdown > :first-child {
+  margin-top: 0;
+}
+
+.teacher-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.teacher-markdown pre {
+  overflow: auto;
+  padding: .75em 1em;
+  border-radius: 6px;
+  background: #eef2f6;
+  white-space: pre;
+}
+
+.teacher-markdown code {
+  font-family: Consolas, monospace;
+}
+
+.teacher-markdown blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 3px solid #9db3c5;
+}
+
+.teacher-markdown table {
+  width: auto;
+  border-collapse: collapse;
+}
+
+.teacher-markdown th,
+.teacher-markdown td {
+  padding: .25em .65em;
+  border: 1px solid #c8d4de;
+}
+
+.teacher-markdown img {
+  max-width: 100%;
+}
+
+.teacher-markdown eqn {
+  display: block;
+}
+
+.teacher-markdown section:has(> eqn) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media print {
+  .teacher-markdown pre {
+    overflow: visible;
+    white-space: pre-wrap;
+  }
+}

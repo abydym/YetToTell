@@ -5,8 +5,9 @@ R = Path(__file__).parent
 D = R / 'dist'
 h = (D / 'index.html').read_text(encoding='utf-8')
 (D / 'assets').mkdir(exist_ok=True)
-shutil.copytree(R.parent / 'assets' / 'katex', D / 'assets' / 'katex', dirs_exist_ok=True)
-for name in ['content.js','app.js','style.css','v2.js','v2.css','teacher.js','teaching.js','polish.css','editor.js','editor.css']:
+for library in ('katex', 'markdown-it', 'markdown-it-texmath'):
+    shutil.copytree(R.parent / 'assets' / library, D / 'assets' / library, dirs_exist_ok=True)
+for name in ['content.js','app.js','style.css','v2.js','v2.css','teacher.js','teaching.js','polish.css','editor.js','editor.css','teacher-markdown.css']:
     shutil.copyfile(D / name, D / 'assets' / name)
 def inline_style(match):
     css = (D / 'assets' / match[1]).read_text(encoding='utf-8')

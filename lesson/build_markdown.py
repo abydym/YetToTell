@@ -1,7 +1,7 @@
 """Markdown is the source of truth. Build with the Python standard library."""
 import argparse
 from classroom import extract, validate, embed_config, image_source
-from source_text import source_fields
+from source_text import TEACHER_SECTIONS, course_structure, source_fields
 import hashlib
 import json
 import re
@@ -11,7 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parent / '课程.md'
-SECTIONS = {'页面', 'SQL', '问题', '教师答案', '逐字稿', '备课提示'}
 WIDGETS = {'', 'overview', 'wide', 'system', 'request', 'anomaly', 'anomalyDelete',
            'tableExplore', 'schemaMotion', 'types', 'keys', 'candidate', 'composite',
            'relations', 'rules', 'foreign', 'elements', 'levelsMotion', 'architecture',
@@ -22,36 +21,24 @@ WIDGETS = {'', 'overview', 'wide', 'system', 'request', 'anomaly', 'anomalyDelet
 def parse_markdown(text):
     text, canvas = extract(text)
     lines = text.lstrip('\ufeff').splitlines()
-    meta, slides, current, section, fence = {}, [], None, None, False
-    for number, line in enumerate(lines, 1):
-        if line.startswith('```'):
-            if current is None or section != 'SQL':
-                raise ValueError(f'第 {number} 行：代码围栏只能放在“### SQL”下。')
-            fence = not fence
-            continue
-        if not fence and line.startswith('## '):
-            match = re.fullmatch(r'## (.+?) \{#([a-z][a-z0-9-]*)\}', line)
-            if not match:
-                raise ValueError(f'第 {number} 行：页标题格式为 ## 标题 {{#唯一英文编号}}')
-            current = {'title': match[1], 'id': match[2], '_line': number, '_parts': {}}
+    meta, slides, current, section = {}, [], None, None
+    for number, (kind, value) in enumerate(course_structure(lines), 1):
+        if kind == 'page':
+            current = {'title': value[1], 'id': value[2], '_line': number, '_parts': {}}
             slides.append(current)
             section = None
-        elif not fence and line.startswith('### '):
-            section = line[4:].strip()
-            if current is None or section not in SECTIONS:
-                raise ValueError(f'第 {number} 行：无法识别小标题“{section}”。')
+        elif kind == 'section':
+            section = value
             if section in current['_parts']:
                 raise ValueError(f'第 {number} 行：本页重复了“{section}”。')
             current['_parts'][section] = []
-        elif current is not None and section:
-            current['_parts'][section].append(line)
-        elif line.strip() and not line.startswith('# '):
-            match = re.fullmatch(r'([^：:]+)[：:]\s*(.*)', line)
+        elif kind == 'text' and section:
+            current['_parts'][section].append(value)
+        elif kind == 'text' and value.strip() and not value.startswith('# '):
+            match = re.fullmatch(r'([^：:]+)[：:]\s*(.*)', value)
             if not match:
                 raise ValueError(f'第 {number} 行：此处应填写“字段：值”，或以 ### 页面开始正文。')
             (current if current is not None else meta)[match[1].strip()] = match[2].strip()
-    if fence:
-        raise ValueError('SQL 代码块缺少结束的三个反引号。')
     if not slides:
         raise ValueError('没有找到课件页。')
     seen = set()
@@ -59,7 +46,10 @@ def parse_markdown(text):
         if s['id'] in seen:
             raise ValueError(f"页编号重复：{s['id']}")
         seen.add(s['id'])
-        parts = {k: '\n'.join(v).strip() for k, v in s.pop('_parts').items()}
+        parts = {}
+        for section_name, rows in s.pop('_parts').items():
+            text = '\n'.join(rows)
+            parts[section_name] = text.strip('\n') if section_name in TEACHER_SECTIONS and text.strip() else text.strip()
         def fail(message):
             raise ValueError(f"第 {s['_line']} 行《{s['title']}》：{message}")
         try:

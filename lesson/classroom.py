@@ -9,11 +9,33 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BLOCK = re.compile(r'^```classroom\s*\n(.*?)^```\s*$', re.M | re.S)
+FENCE_LINE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?$', re.M)
 IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'}
 
 
+def opens_fence(marker):
+    return marker and (marker[1][0] == '~' or '`' not in marker[2])
+
+
+def closes_fence(marker, opening):
+    return (marker and marker[1][0] == opening[0] and
+            len(marker[1]) >= len(opening) and not marker[2].strip())
+
+
+def classroom_blocks(text):
+    opening = None
+    for marker in FENCE_LINE.finditer(text):
+        if opening:
+            if closes_fence(marker, opening):
+                opening = None
+        elif opens_fence(marker):
+            opening = marker[1]
+            if match := BLOCK.match(text, marker.start()):
+                yield match
+
+
 def extract(text):
-    matches = list(BLOCK.finditer(text))
+    matches = list(classroom_blocks(text))
     if len(matches) > 1:
         raise ValueError('classroom 配置块只能有一个。')
     config = {'version': 1, 'slides': {}}
@@ -30,8 +52,12 @@ def extract(text):
 
 def replace_config(text, config):
     block = '```classroom\n' + json.dumps(config, ensure_ascii=False, indent=2) + '\n```'
-    if BLOCK.search(text):
-        return BLOCK.sub(lambda _: block, text)
+    matches = list(classroom_blocks(text))
+    if len(matches) > 1:
+        raise ValueError('classroom 配置块只能有一个。')
+    if matches:
+        match = matches[0]
+        return text[:match.start()] + block + text[match.end():]
     return text.rstrip() + '\n\n' + block + '\n'
 
 

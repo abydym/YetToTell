@@ -77,7 +77,7 @@ let presenter=null;
 function refreshPresenter(){
  if(!presenter||presenter.closed)return;
  const d=presenter.document,s=L.slides[page];
- d.getElementById('ptitle').textContent=s.title;
+ renderTeacherText(d.getElementById('ptitle'),s.title,true);
  d.getElementById('ppage').value=page;
  [...d.getElementById('ppage').options].forEach((o,i)=>o.textContent=(i+1)+' · '+L.slides[i].title);
  renderTeacherText(d.getElementById('pscript'),s.script||s.notes);
@@ -98,14 +98,13 @@ $('#teacherBtn').addEventListener('click',e=>{
  if(!presenter){toast('请允许弹出窗口');return}
  const d=presenter.document;
  d.open();d.write(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>教师逐字稿</title><style>
-body{font:17px/1.85 "Microsoft YaHei",sans-serif;margin:0;background:#f4f5f7;color:#273447}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:14px 24px;z-index:2}nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}select,button{font:inherit;font-size:14px;border:1px solid #ccd5dc;border-radius:6px;padding:7px 11px;background:#fff;color:inherit}select{max-width:58%}button{cursor:pointer}button:hover{background:#e8f1f5}button:disabled{opacity:.4}main{padding:22px 30px;max-width:900px;margin:auto}h1{font-size:27px;line-height:1.5}h2{font-size:15px;color:#55718b;letter-spacing:1px}pre,p{white-space:pre-wrap}pre{font:inherit}section{background:#fff;border:1px solid #dee4e9;padding:20px 26px;border-radius:10px;margin:16px 0}#pscript{font-size:19px;line-height:2;white-space:pre-wrap}#ptime{font-size:13px;color:#62788b;margin:6px 0 0}label{font-size:13px}#pa{border-left:3px solid #c79558;padding-left:16px}a{color:#286188}</style>
+body{font:17px/1.85 "Microsoft YaHei",sans-serif;margin:0;background:#f4f5f7;color:#273447}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:14px 24px;z-index:2}nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}select,button{font:inherit;font-size:14px;border:1px solid #ccd5dc;border-radius:6px;padding:7px 11px;background:#fff;color:inherit}select{max-width:58%}button{cursor:pointer}button:hover{background:#e8f1f5}button:disabled{opacity:.4}main{padding:22px 30px;max-width:900px;margin:auto}h1{font-size:27px;line-height:1.5}h2{font-size:15px;color:#55718b;letter-spacing:1px}pre,p{white-space:pre-wrap}pre{font:inherit}section{background:#fff;border:1px solid #dee4e9;padding:20px 26px;border-radius:10px;margin:16px 0}#pscript{font-size:19px;line-height:2}#ptime{font-size:13px;color:#62788b;margin:6px 0 0}label{font-size:13px}#pa{border-left:3px solid #c79558;padding-left:16px}a{color:#286188}</style>
 <header><nav><button id="pprev">上一页</button><select id="ppage" aria-label="选择页码"></select><button id="pnext">下一页</button></nav><nav style="margin-top:8px"><button id="pstep">展开下一项</button><button id="pmodel">动画下一步</button><button id="preset">重置动画</button><label><input type="checkbox" id="pall">翻页包含补充</label></nav><p id="ptime"></p></header>
-<main><h1 id="ptitle"></h1><section><h2>逐字稿</h2><div id="pscript"></div></section><section><h2>课堂问题</h2><p id="pq"></p><h2>教师答案</h2><pre id="pa"></pre></section><section><h2>备课提示</h2><p id="pnotes"></p><p style="font-size:13px">编辑文件夹中的“课程.md”，保存后双击“更新课件.cmd”，再刷新学生窗口。腾讯会议只共享学生窗口。</p></section></main></html>`);d.close();
+<main><h1 id="ptitle"></h1><section><h2>逐字稿</h2><div id="pscript" class="teacher-markdown"></div></section><section><h2>课堂问题</h2><div id="pq" class="teacher-markdown"></div><h2>教师答案</h2><div id="pa" class="teacher-markdown"></div></section><section><h2>备课提示</h2><div id="pnotes" class="teacher-markdown"></div><p style="font-size:13px">编辑文件夹中的“课程.md”，保存后双击“更新课件.cmd”，再刷新学生窗口。腾讯会议只共享学生窗口。</p></section></main></html>`);d.close();
  const base=d.createElement('base');
  base.href=document.baseURI;
  d.head.prepend(base);
- const mathStyles=document.getElementById('lesson-katex-css');
- if(mathStyles)d.head.append(mathStyles.cloneNode(true));
+ document.querySelectorAll('#lesson-katex-css,#teacher-markdown-css').forEach(style=>d.head.append(style.cloneNode(true)));
  const select=d.getElementById('ppage');
  L.slides.forEach((s,i)=>{const o=d.createElement('option');o.value=i;o.textContent=(i+1)+' · '+s.title;select.append(o)});
  select.onchange=()=>go(+select.value);
